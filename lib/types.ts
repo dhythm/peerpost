@@ -89,10 +89,32 @@ interface Thanks {
   body: string;
   createdDate: string;
 }
+interface BonusGrant {
+  id: string;
+  tenantId: string;
+  feedbackId: string;
+  fromUserId: string;
+  toUserId: string;
+  points: number;
+  createdDate: string;
+}
+export interface BonusHistoryItem {
+  id: string;
+  points: number;
+  createdDate: string;
+  user: UserSummary;
+  feedbackId: string;
+}
+export interface BonusSummaryView {
+  receivedTotal: number;
+  received: BonusHistoryItem[];
+  grantedTotal: number;
+  granted: BonusHistoryItem[];
+}
 export interface AppNotification {
   id: string;
   userId: string;
-  type: 'delivery' | 'nudge' | 'thanks';
+  type: 'delivery' | 'nudge' | 'thanks' | 'bonus';
   text: string;
   date: string;
   read: boolean;
@@ -108,6 +130,7 @@ export interface Database {
   drafts: Draft[];
   actions: NextAction[];
   thanks: Thanks[];
+  bonusGrants: BonusGrant[];
   notifications: AppNotification[];
   dayOffset: number;
   settledDate: string;
@@ -129,6 +152,8 @@ export interface SentFeedbackView extends FeedbackContent {
 }
 export interface DeliveredFeedbackView extends FeedbackContent {
   fromUser: UserSummary;
+  bonus: { points: number } | null;
+  bonusRemaining: number;
   thanks: { body: string; createdDate: string } | null;
 }
 export interface InboxView {

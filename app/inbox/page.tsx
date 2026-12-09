@@ -1,9 +1,10 @@
 'use client';
 
-import type { InboxView } from '../../lib/types';
+import type { BonusSummaryView, InboxView } from '../../lib/types';
 import { api, Chip, Data, Heading, useWorkspace } from '../workspace';
 
-const load = () => api<InboxView>('inbox');
+const load = () =>
+  Promise.all([api<InboxView>('inbox'), api<BonusSummaryView>('bonus')]);
 export default function InboxPage() {
   const { run, busy } = useWorkspace();
   return (
@@ -12,7 +13,7 @@ export default function InboxPage() {
         あなたに届いた手紙を、新しい順に。
       </Heading>
       <Data load={load}>
-        {(inbox) => (
+        {([inbox, bonusSummary]) => (
           <>
             {inbox.sealedCount > 0 && (
               <div className="sealed delivery">
@@ -73,10 +74,71 @@ export default function InboxPage() {
                         </button>
                       </form>
                     )}
+                    {item.category === 'strength' &&
+                      (item.bonus ? (
+                        <span>
+                          ピアボーナス {item.bonus.points}pt を贈りました
+                        </span>
+                      ) : (
+                        <fieldset>
+                          <legend>ピアボーナスを贈る</legend>
+                          <div className="actions">
+                            {[10, 30, 50].map((points) => (
+                              <button
+                                key={points}
+                                type="button"
+                                disabled={busy || points > item.bonusRemaining}
+                                onClick={() =>
+                                  void run(
+                                    () =>
+                                      api('bonus', 'POST', {
+                                        feedbackId: item.id,
+                                        points,
+                                      }),
+                                    'ピアボーナスを贈りました。',
+                                  )
+                                }
+                              >
+                                {points}pt
+                              </button>
+                            ))}
+                            <span>
+                              この開封分の残り {item.bonusRemaining}pt
+                            </span>
+                          </div>
+                        </fieldset>
+                      ))}
                   </footer>
                 </article>
               ))}
             </div>
+            <section className="panel">
+              <h2>ピアボーナス</h2>
+              <p>
+                受け取った合計：{bonusSummary.receivedTotal}pt ／ 贈った合計：
+                {bonusSummary.grantedTotal}pt
+              </p>
+              <h3>受け取った履歴</h3>
+              {bonusSummary.received.length ? (
+                <ul className="notices">
+                  {bonusSummary.received.map((item) => (
+                    <li key={item.id}>
+                      <span>
+                        {item.user.name} さんから {item.points}pt
+                      </span>
+                      <time dateTime={item.createdDate}>
+                        {item.createdDate}
+                      </time>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>まだ受け取ったピアボーナスはありません。</p>
+              )}
+              <p>
+                ピアボーナスは福利厚生との連携を想定したモックです。ポイントは記録のみで、実際の支払い・換金は行われません。
+              </p>
+            </section>
           </>
         )}
       </Data>

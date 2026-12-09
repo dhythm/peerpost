@@ -1,8 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import seed, { deliveryText, nudgeText, thanksText } from './seed';
+import seed, { bonusText, deliveryText, nudgeText, thanksText } from './seed';
 import { nextOpenDate } from './open-date';
 import type {
   AnalyticsView,
+  BonusHistoryItem,
+  BonusSummaryView,
   Database,
   DeliveredFeedbackView,
   Draft,
@@ -22,6 +24,8 @@ import type {
 } from './types';
 
 type Input = Record<string, unknown>;
+const BONUS_BUDGET = 100;
+const BONUS_POINTS = [10, 30, 50];
 const iso = (value: string | number) =>
   new Date(value).toISOString().slice(0, 10);
 const realToday = () => iso(Date.now());
@@ -390,7 +394,32 @@ export function domain(db: Database) {
         item.tenantId === tenant.id && item.toUserId === db.currentUserId,
     );
   }
+  function bonusStatusFor(items: Feedback[]) {
+    const tenantId = currentTenant().id;
+    const openDates = new Map(items.map((item) => [item.id, item.openDate]));
+    const pointsByLetter = new Map<string, number>();
+    const spentByDate = new Map<string, number>();
+    for (const grant of db.bonusGrants) {
+      if (grant.tenantId !== tenantId || grant.fromUserId !== db.currentUserId)
+        continue;
+      const openDate = openDates.get(grant.feedbackId);
+      if (openDate === undefined) continue;
+      pointsByLetter.set(grant.feedbackId, grant.points);
+      spentByDate.set(
+        openDate,
+        (spentByDate.get(openDate) ?? 0) + grant.points,
+      );
+    }
+    return (item: Feedback) => {
+      const points = pointsByLetter.get(item.id);
+      return {
+        bonus: points === undefined ? null : { points },
+        bonusRemaining: BONUS_BUDGET - (spentByDate.get(item.openDate) ?? 0),
+      };
+    };
+  }
   function deliveredFeedback(items: Feedback[], day: string) {
+    const bonusStatus = bonusStatusFor(items);
     return items
       .filter((item) => item.openDate <= day)
       .sort(
@@ -402,6 +431,7 @@ export function domain(db: Database) {
         ...content(item),
         fromUser: summary(byId(db.users, item.fromUserId)),
         thanks: thanksFor(item),
+        ...bonusStatus(item),
       }));
   }
   function inbox(): InboxView {
@@ -445,6 +475,71 @@ export function domain(db: Database) {
       read: false,
     });
     return reply;
+  }
+  function createBonus({ feedbackId, points }: Input) {
+    const items = receivedFeedback();
+    const letter =
+      items.find((item) => item.id === feedbackId) ??
+      fail(404, '対象の手紙が見つかりません。');
+    if (letter.category !== 'strength')
+      fail(400, 'ピアボーナスは「強み」の手紙にだけ贈れます。');
+    const createdDate = today();
+    if (letter.openDate > createdDate) fail(400, '届いた手紙にだけ贈れます。');
+    const { bonus, bonusRemaining } = bonusStatusFor(items)(letter);
+    if (bonus) fail(400, 'この手紙にはボーナスを贈済みです。');
+    if (typeof points !== 'number' || !BONUS_POINTS.includes(points))
+      fail(400, 'ポイントは10・30・50のいずれかです。');
+    if (points > bonusRemaining)
+      fail(400, 'この開封分の付与上限（100pt）を超えます。');
+    db.bonusGrants.unshift({
+      id: randomUUID(),
+      tenantId: letter.tenantId,
+      feedbackId: letter.id,
+      fromUserId: letter.toUserId,
+      toUserId: letter.fromUserId,
+      points,
+      createdDate,
+    });
+    db.notifications.unshift({
+      id: randomUUID(),
+      userId: letter.fromUserId,
+      type: 'bonus',
+      text: bonusText(requireUser().name, points),
+      date: createdDate,
+      read: false,
+    });
+    return { points, createdDate };
+  }
+  function bonusSummary(): BonusSummaryView {
+    const tenantId = currentTenant().id;
+    const grants = db.bonusGrants.filter(
+      (grant) => grant.tenantId === tenantId,
+    );
+    function history(own: 'fromUserId' | 'toUserId'): BonusHistoryItem[] {
+      const other = own === 'fromUserId' ? 'toUserId' : 'fromUserId';
+      return grants
+        .filter((grant) => grant[own] === db.currentUserId)
+        .sort((first, second) =>
+          second.createdDate.localeCompare(first.createdDate),
+        )
+        .map((grant) => ({
+          id: grant.id,
+          points: grant.points,
+          createdDate: grant.createdDate,
+          feedbackId: grant.feedbackId,
+          user: summary(byId(db.users, grant[other])),
+        }));
+    }
+    const received = history('toUserId');
+    const granted = history('fromUserId');
+    const total = (items: BonusHistoryItem[]) =>
+      items.reduce((sum, item) => sum + item.points, 0);
+    return {
+      received,
+      granted,
+      receivedTotal: total(received),
+      grantedTotal: total(granted),
+    };
   }
   function review(): ReviewView {
     const groups = new Map<string, DeliveredFeedbackView[]>();
@@ -639,6 +734,8 @@ export function domain(db: Database) {
     deleteFeedback,
     inbox,
     createThanks,
+    createBonus,
+    bonusSummary,
     review,
     actions,
     createAction,

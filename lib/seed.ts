@@ -8,6 +8,10 @@ export function thanksText(name: string) {
   return `${name}さんから、届いた手紙へのお礼が届きました。`;
 }
 
+export function bonusText(name: string, points: number) {
+  return `${name}さんからピアボーナス${points}ptが届きました。`;
+}
+
 export function nudgeText() {
   return '最近、誰のいいところを見ましたか？ 小さな気づきを書き留めておきましょう。';
 }
@@ -205,6 +209,17 @@ export default function seed(
       })),
     ),
     feedback,
+    bonusGrants: [
+      {
+        id: 'bonus-1',
+        tenantId: 'acme',
+        feedbackId: 'feedback-1',
+        fromUserId: 'me',
+        toUserId: 'sato',
+        points: 30,
+        createdDate: addDays(previous, 1),
+      },
+    ],
     thanks: [
       {
         id: 'thanks-1',
@@ -240,6 +255,14 @@ export default function seed(
       },
     ],
     notifications: [
+      {
+        id: 'bonus-notice-sato',
+        userId: 'sato',
+        type: 'bonus',
+        text: bonusText('自分', 30),
+        date: addDays(previous, 1),
+        read: false,
+      },
       {
         id: 'thanks-notice-sato',
         userId: 'sato',
