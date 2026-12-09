@@ -4,6 +4,10 @@ export function deliveryText(count: number) {
   return `フィードバックが${count}件届きました。受信箱で読めます。`;
 }
 
+export function nudgeText() {
+  return '最近、誰のいいところを見ましたか？ 小さな気づきを書き留めておきましょう。';
+}
+
 export default function seed(
   today: string,
   addDays: (date: string, days: number) => string,

@@ -194,6 +194,21 @@ export default function WritePage() {
                 <dd>{inbox.nextOpenDate ?? openDate}</dd>
                 <dt>書いた件数</dt>
                 <dd>{sent.length} 件</dd>
+                <dt>今期まだ書いていない同僚</dt>
+                <dd>
+                  {members
+                    .filter(
+                      (member) =>
+                        !member.isMe &&
+                        !sent.some(
+                          (letter) =>
+                            letter.toUser.id === member.id &&
+                            letter.openDate === openDate,
+                        ),
+                    )
+                    .map((member) => member.name)
+                    .join('、') || '全員に書けています'}
+                </dd>
               </dl>
               <Link href="/sent">書いたものを見る →</Link>
             </aside>

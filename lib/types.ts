@@ -43,7 +43,7 @@ export interface Feedback {
 export interface AppNotification {
   id: string;
   userId: string;
-  type: 'delivery';
+  type: 'delivery' | 'nudge';
   text: string;
   date: string;
   read: boolean;

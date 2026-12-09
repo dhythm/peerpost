@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import seed, { deliveryText } from './seed';
+import seed, { deliveryText, nudgeText } from './seed';
 import { nextOpenDate } from './open-date';
 import type {
   AnalyticsView,
@@ -71,6 +71,32 @@ export function domain(db: Database) {
   function settle() {
     const day = today();
     if (day <= db.settledDate) return;
+    const weekAgo = addDays(day, -7);
+    for (const { tenantId, userId } of db.memberships) {
+      if (
+        !db.memberships.some(
+          (member) => member.tenantId === tenantId && member.userId !== userId,
+        ) ||
+        db.feedback.some(
+          (item) => item.tenantId === tenantId && item.fromUserId === userId,
+        ) ||
+        db.notifications.some(
+          (item) =>
+            item.userId === userId &&
+            item.type === 'nudge' &&
+            item.date > weekAgo,
+        )
+      )
+        continue;
+      db.notifications.unshift({
+        id: randomUUID(),
+        userId,
+        type: 'nudge',
+        text: nudgeText(),
+        date: day,
+        read: false,
+      });
+    }
     for (const { id } of db.tenants) {
       const counts = new Map<string, number>();
       for (const item of db.feedback) {
