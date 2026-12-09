@@ -11,6 +11,7 @@ import type {
   DraftView,
   Feedback,
   InboxView,
+  ManagerSummaryView,
   MeView,
   MemberView,
   NextAction,
@@ -27,6 +28,8 @@ import type {
 type Input = Record<string, unknown>;
 const BONUS_BUDGET = 100;
 const BONUS_POINTS = [10, 30, 50];
+const percentage = (count: number, total: number) =>
+  total ? Math.round((count * 1000) / total) / 10 : 0;
 const iso = (value: string | number) =>
   new Date(value).toISOString().slice(0, 10);
 const realToday = () => iso(Date.now());
@@ -143,11 +146,12 @@ export function domain(db: Database) {
     };
   }
   function state(): StateView {
-    const { user, tenant } = me();
+    const { user, tenant, role } = me();
     return {
       today: today(),
       me: user,
       tenant,
+      role,
       unread: user
         ? db.notifications.filter(
             (item) => item.userId === user.id && !item.read,
@@ -674,6 +678,37 @@ export function domain(db: Database) {
       },
     };
   }
+  function managerSummary(): ManagerSummaryView {
+    const role = membershipOf(db.currentUserId)?.role;
+    if (role !== 'manager' && role !== 'admin')
+      fail(
+        403,
+        'マネージャー向け集計はマネージャーと管理者だけが確認できます。',
+      );
+
+    const { tenant, totals, members } = analytics();
+    const { memberCount, feedbackTotal } = totals;
+    const writers = members.filter((member) => member.sentTotal > 0).length;
+    const receivers = members.filter(
+      (member) => member.receivedTotal > 0,
+    ).length;
+    return {
+      tenant,
+      totals,
+      categoryRatio: {
+        strength: percentage(totals.strengthTotal, feedbackTotal),
+        growth: percentage(totals.growthTotal, feedbackTotal),
+      },
+      participation: {
+        memberCount,
+        writers,
+        writersRate: percentage(writers, memberCount),
+        receivers,
+        receiversRate: percentage(receivers, memberCount),
+      },
+      members,
+    };
+  }
   function relations(): RelationsView {
     const tenant = currentTenant();
     if (membershipOf(db.currentUserId)?.role !== 'admin')
@@ -728,8 +763,6 @@ export function domain(db: Database) {
     const memberCount = roster.length;
     const writers = memberCount - silent.length;
     const receivers = deliveredTo.size;
-    const rate = (count: number) =>
-      memberCount ? Math.round((count * 1000) / memberCount) / 10 : 0;
     return {
       tenant,
       members: roster,
@@ -737,9 +770,9 @@ export function domain(db: Database) {
       participation: {
         memberCount,
         writers,
-        writersRate: rate(writers),
+        writersRate: percentage(writers, memberCount),
         receivers,
-        receiversRate: rate(receivers),
+        receiversRate: percentage(receivers, memberCount),
         silent,
         oneWay,
       },
@@ -814,6 +847,7 @@ export function domain(db: Database) {
     updateAction,
     deleteAction,
     analytics,
+    managerSummary,
     relations,
     setOpenDate,
     notifications,

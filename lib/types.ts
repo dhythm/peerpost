@@ -22,7 +22,7 @@ interface Tenant {
   name: string;
   openDate: string;
 }
-export type MemberRole = 'admin' | 'member';
+export type MemberRole = 'admin' | 'manager' | 'member';
 interface Membership {
   tenantId: string;
   userId: string;
@@ -190,6 +190,19 @@ export interface AnalyticsView {
     memberCount: number;
   };
 }
+export interface ManagerSummaryView {
+  tenant: Tenant;
+  totals: AnalyticsView['totals'];
+  categoryRatio: { strength: number; growth: number };
+  participation: {
+    memberCount: number;
+    writers: number;
+    writersRate: number;
+    receivers: number;
+    receiversRate: number;
+  };
+  members: AnalyticsView['members'];
+}
 export interface RelationsView {
   tenant: Tenant;
   members: { user: UserSummary; role: MemberRole }[];
@@ -214,6 +227,7 @@ export interface StateView {
   today: string;
   me: UserProfile | null;
   tenant: Tenant | null;
+  role: MemberRole | null;
   unread: number;
 }
 export interface MeView {

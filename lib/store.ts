@@ -33,6 +33,7 @@ const store = {
   updateAction: command((operations) => operations.updateAction),
   deleteAction: command((operations) => operations.deleteAction),
   analytics: command((operations) => operations.analytics),
+  managerSummary: command((operations) => operations.managerSummary),
   relations: command((operations) => operations.relations),
   setOpenDate: command((operations) => operations.setOpenDate),
   notifications: command((operations) => operations.notifications),

@@ -19,6 +19,7 @@ const pages = [
   ['/inbox', '受信箱'],
   ['/review', 'ふりかえり'],
   ['/analytics', 'アナリティクス'],
+  ['/manager', 'マネージャー'],
   ['/notifications', '通知'],
 ];
 const demoNames = [
@@ -40,6 +41,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<AuthProvider>('google');
   const [name, setName] = useState('自分');
   const [state, setState] = useState<StateView | null>(null);
+  const navPages = pages.filter(
+    ([href]) =>
+      href !== '/manager' ||
+      state?.role === 'manager' ||
+      state?.role === 'admin',
+  );
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -131,7 +138,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="メインナビ">
           <div className="wrap tabs">
-            {pages.map(([href, label]) => (
+            {navPages.map(([href, label]) => (
               <Link
                 key={href}
                 href={href}

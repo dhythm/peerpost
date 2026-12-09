@@ -14,7 +14,7 @@ export default function NotificationsPage() {
   }, [clearUnread]);
   return (
     <>
-      <Heading index="06　NOTICES" title="通知">
+      <Heading index="07　NOTICES" title="通知">
         手紙の到着や、書くきっかけをお知らせします。
       </Heading>
       <Data load={load}>

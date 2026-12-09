@@ -1,4 +1,16 @@
-import type { Database, Feedback, FeedbackCategory, User } from './types';
+import type {
+  Database,
+  Feedback,
+  FeedbackCategory,
+  MemberRole,
+  User,
+} from './types';
+
+function seedRole(userId: string): MemberRole {
+  if (userId === 'me' || userId === 'yamada') return 'admin';
+  if (userId === 'sato' || userId === 'nakamura') return 'manager';
+  return 'member';
+}
 
 export function deliveryText(count: number) {
   return `フィードバックが${count}件届きました。受信箱で読めます。`;
@@ -202,10 +214,10 @@ export default function seed(
       { id: 'beta', name: '株式会社ベータワークス', openDate: upcoming },
     ],
     memberships: Object.entries({ acme, beta }).flatMap(([tenantId, users]) =>
-      users.map(({ id }, index) => ({
+      users.map(({ id }) => ({
         tenantId,
         userId: id,
-        role: index === 0 ? ('admin' as const) : ('member' as const),
+        role: seedRole(id),
       })),
     ),
     feedback,
