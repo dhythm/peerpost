@@ -305,6 +305,26 @@ form label,
 fieldset {
   margin: 16px 0;
 }
+.template-guide {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--muted-surface);
+  font-size: 14px;
+}
+.template-guide h3,
+.template-guide h4 {
+  margin: 0;
+}
+.template-guide ol,
+.template-guide ul {
+  margin: 6px 0 14px;
+  padding-inline-start: 1.5em;
+  color: var(--sub);
+}
+.template-guide li + li {
+  margin-top: 4px;
+}
 input,
 textarea,
 select {

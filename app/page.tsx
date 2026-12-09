@@ -9,6 +9,7 @@ import type {
   SentFeedbackView,
 } from '../lib/types';
 import { nextOpenDate } from '../lib/open-date';
+import { writingTemplates } from '../lib/templates';
 import { api, categories, Data, Heading, useWorkspace } from './workspace';
 
 const steps = [
@@ -36,6 +37,7 @@ export default function WritePage() {
   const { state, login, busy, run } = useWorkspace();
   const [category, setCategory] = useState<FeedbackCategory>('strength');
   const [body, setBody] = useState('');
+  const template = writingTemplates[category];
   if (!state.me)
     return (
       <>
@@ -131,6 +133,34 @@ export default function WritePage() {
                   ))}
                 </div>
               </fieldset>
+              <section className="template-guide">
+                <h3>書き方の型（事実 → 影響 → 期待）</h3>
+                <ol>
+                  {template.steps.map(({ label, hint }) => (
+                    <li key={label}>
+                      <strong>{label}</strong>：{hint}
+                    </li>
+                  ))}
+                </ol>
+                <h4>例文</h4>
+                <ul>
+                  {template.examples.map((example) => (
+                    <li key={example}>{example}</li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBody((current) =>
+                      current
+                        ? `${current}\n\n${template.skeleton}`
+                        : template.skeleton,
+                    )
+                  }
+                >
+                  型を本文に入れる
+                </button>
+              </section>
               <label>
                 本文
                 <textarea
