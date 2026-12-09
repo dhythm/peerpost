@@ -120,10 +120,12 @@ footer {
 }
 .mast {
   min-height: 73px;
+  align-items: baseline;
 }
 .account {
   margin-left: auto;
   font-size: 14px;
+  align-self: center;
 }
 .tenant {
   border-left: 1px solid var(--line);
@@ -149,6 +151,7 @@ footer {
   overflow: hidden;
   color: var(--indigo);
   flex: none;
+  transform: translateY(2px);
 }
 .envelope::after {
   content: '';
