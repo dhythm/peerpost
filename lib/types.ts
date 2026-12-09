@@ -47,6 +47,28 @@ export interface DraftView {
   createdDate: string;
   updatedDate: string;
 }
+export interface NextAction {
+  id: string;
+  tenantId: string;
+  userId: string;
+  feedbackId: string;
+  text: string;
+  done: boolean;
+  createdDate: string;
+}
+export interface NextActionView {
+  id: string;
+  text: string;
+  done: boolean;
+  createdDate: string;
+  feedback: {
+    id: string;
+    body: string;
+    createdDate: string;
+    openDate: string;
+    fromUser: UserSummary;
+  };
+}
 export interface Feedback {
   id: string;
   tenantId: string;
@@ -75,6 +97,7 @@ export interface Database {
   memberships: Membership[];
   feedback: Feedback[];
   drafts: Draft[];
+  actions: NextAction[];
   notifications: AppNotification[];
   dayOffset: number;
   settledDate: string;

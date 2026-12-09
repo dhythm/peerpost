@@ -201,6 +201,17 @@ export default function seed(
       })),
     ),
     feedback,
+    actions: [
+      {
+        id: 'action-1',
+        tenantId: 'acme',
+        userId: 'me',
+        feedbackId: 'feedback-2',
+        text: '会議の冒頭で、背景と前提を一言添える。',
+        done: false,
+        createdDate: addDays(today, -13),
+      },
+    ],
     drafts: [
       {
         id: 'draft-1',

@@ -286,6 +286,21 @@ dialog {
 .review-columns {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.action-form {
+  width: 100%;
+}
+.action-form input {
+  flex: 1 1 12em;
+  min-width: 0;
+  margin: 0;
+}
+.action-check {
+  overflow-wrap: anywhere;
+}
+.action-check input {
+  width: auto;
+  margin: 0;
+}
 dt,
 footer,
 time {

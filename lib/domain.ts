@@ -11,6 +11,8 @@ import type {
   InboxView,
   MeView,
   MemberView,
+  NextAction,
+  NextActionView,
   NotificationView,
   ReviewView,
   SentFeedbackView,
@@ -421,6 +423,88 @@ export function domain(db: Database) {
       })),
     };
   }
+  function ownActions() {
+    const tenant = currentTenant();
+    return db.actions.filter(
+      (item) => item.tenantId === tenant.id && item.userId === db.currentUserId,
+    );
+  }
+  function ownAction(id: string) {
+    return (
+      ownActions().find((item) => item.id === id) ??
+      fail(404, 'アクションが見つかりません。')
+    );
+  }
+  function actionView({
+    id,
+    text,
+    done,
+    createdDate,
+    feedbackId,
+  }: NextAction): NextActionView {
+    const letter = byId(db.feedback, feedbackId);
+    return {
+      id,
+      text,
+      done,
+      createdDate,
+      feedback: {
+        id: letter.id,
+        body: letter.body,
+        createdDate: letter.createdDate,
+        openDate: letter.openDate,
+        fromUser: summary(byId(db.users, letter.fromUserId)),
+      },
+    };
+  }
+  function actions() {
+    return ownActions()
+      .sort(
+        (first, second) =>
+          Number(first.done) - Number(second.done) ||
+          second.createdDate.localeCompare(first.createdDate),
+      )
+      .map(actionView);
+  }
+  function actionText(value: unknown) {
+    const message = 'アクションは1文字以上200文字以内で入力してください。';
+    const trimmed = text(value, message);
+    if (Array.from(trimmed).length > 200) fail(400, message);
+    return trimmed;
+  }
+  function createAction({ feedbackId, text }: Input) {
+    const letter =
+      receivedFeedback().find((item) => item.id === feedbackId) ??
+      fail(404, '対象の手紙が見つかりません。');
+    const day = today();
+    if (letter.openDate > day) fail(400, '届いた手紙からのみ作れます。');
+    if (letter.category !== 'growth')
+      fail(400, 'アクションは「伸びしろ」の手紙から作れます。');
+    const item: NextAction = {
+      id: randomUUID(),
+      tenantId: letter.tenantId,
+      userId: db.currentUserId,
+      feedbackId: letter.id,
+      text: actionText(text),
+      done: false,
+      createdDate: day,
+    };
+    db.actions.unshift(item);
+    return actionView(item);
+  }
+  function updateAction(id: string, input: Input) {
+    const item = ownAction(id);
+    if ('done' in input && typeof input.done !== 'boolean')
+      fail(400, '完了状態は真偽値で指定してください。');
+    if ('text' in input) item.text = actionText(input.text);
+    if (typeof input.done === 'boolean') item.done = input.done;
+    return actionView(item);
+  }
+  function deleteAction(id: string) {
+    const item = ownAction(id);
+    db.actions.splice(db.actions.indexOf(item), 1);
+    return { ok: true };
+  }
   function analytics(): AnalyticsView {
     const tenant = currentTenant();
     const day = today();
@@ -515,6 +599,10 @@ export function domain(db: Database) {
     deleteFeedback,
     inbox,
     review,
+    actions,
+    createAction,
+    updateAction,
+    deleteAction,
     analytics,
     setOpenDate,
     notifications,
