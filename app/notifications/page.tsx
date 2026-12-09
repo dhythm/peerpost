@@ -1,39 +1,38 @@
 'use client';
 
-import { Heading, LoginPrompt, useApp } from '../app-shell';
-import { dateLabel } from '../labels';
+import { useCallback } from 'react';
+import type { NotificationView } from '../../lib/types';
+import { api, Data, Heading, useWorkspace } from '../workspace';
 
 export default function NotificationsPage() {
-  const { me, notifications } = useApp();
-  if (me === undefined) return null;
-  if (!me) return <LoginPrompt />;
+  const { clearUnread } = useWorkspace();
+  const load = useCallback(async () => {
+    const items = await api<NotificationView[]>('notifications');
+    await api('notifications/read', 'POST');
+    clearUnread();
+    return items;
+  }, [clearUnread]);
   return (
-    <section className="section">
-      <Heading title="通知センター" />
-      {!notifications ? (
-        <p className="empty">
-          {notifications === null
-            ? '通知を読み込めませんでした。'
-            : '通知を読み込み中です。'}
-        </p>
-      ) : notifications.items.length === 0 ? (
-        <p className="empty">まだ通知はありません。</p>
-      ) : (
-        <ol className="feed-list">
-          {notifications.items.map((item) => (
-            <li key={item.id}>
-              <time dateTime={item.date}>{dateLabel(item.date)}</time>
-              {item.read ? (
-                <span>{item.text}</span>
-              ) : (
-                <strong>
-                  <small className="platform-badge">新着</small> {item.text}
-                </strong>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+    <>
+      <Heading index="05　NOTICES" title="通知">
+        手紙の到着をお知らせします。
+      </Heading>
+      <Data load={load}>
+        {(items) =>
+          items.length ? (
+            <ul className="panel notices">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <time>{item.date}</time>
+                  <span>{item.text}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="panel">通知はまだありません。</p>
+          )
+        }
+      </Data>
+    </>
   );
 }

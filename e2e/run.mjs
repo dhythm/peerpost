@@ -9,7 +9,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const host = '127.0.0.1';
-const supporter = 'テスト応援者';
 
 async function freePort() {
   const socket = createServer();
@@ -55,135 +54,120 @@ async function stopServer(pid) {
 
 const button = (scope, name) =>
   scope.getByRole('button', { name, exact: true });
-const text = (scope, value) => scope.getByText(value, { exact: true });
-
-async function login(page, name) {
+async function login(page) {
   await button(page.getByRole('banner'), 'ログイン').click();
-  const dialog = page.getByRole('dialog', { name: 'ログイン' });
-  await dialog.getByLabel('Google').check();
-  await dialog.getByLabel('表示名').fill(name);
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Google').click();
+  await dialog.getByLabel('シードユーザー').selectOption({ label: '自分' });
   await button(dialog, 'ログインする').click();
-  await text(page, 'ログインしました').waitFor();
-  await text(page.getByRole('banner'), `${name}さん`).waitFor();
-}
-
-async function logout(page) {
-  await button(page.getByRole('banner'), 'ログアウト').click();
-  await text(page, 'ログアウトしました').waitFor();
-}
-
-async function balance(page, ticket) {
-  const count = await page
-    .locator(`#balances .stub-${ticket} strong`)
-    .innerText();
-  assert.match(count, /^\d+$/);
-  return Number(count);
+  await page.getByRole('banner').getByText('自分', { exact: true }).waitFor();
 }
 
 async function scenario(page, url, step) {
-  const nav = page.getByRole('navigation', { name: 'メインナビゲーション' });
+  const main = page.getByRole('main');
+  const nav = page.getByRole('navigation');
+  const go = (name) => nav.getByRole('link', { name, exact: true }).click();
+  const body = '見積もりの前提を共有してくれたので、計画を一緒に見直せました。';
+  const sealed = [
+    'コードレビューが速くて的確です。',
+    '顧客の声をもう少し頻繁に共有してもらえると',
+  ];
+  let openDate;
+  async function capture(name) {
+    if (!process.env.PEERPOST_SCREENSHOT_DIR) return;
+    await mkdir(process.env.PEERPOST_SCREENSHOT_DIR, { recursive: true });
+    await page.screenshot({
+      path: join(process.env.PEERPOST_SCREENSHOT_DIR, `${name}.png`),
+      fullPage: true,
+    });
+  }
   await step('login', async () => {
     await page.goto(url);
-    await text(page, '+0日').waitFor();
-    await login(page, '自分');
-  });
-
-  await step('checkin', async () => {
-    const before = await balance(page, 'spin');
-    await page.locator('#habits [data-check="run"]').click();
-    await text(page, 'チェックインしました。ガチャが回せます').waitFor();
-    assert.equal(await balance(page, 'spin'), before + 1);
-  });
-
-  await step('gacha', async () => {
-    const prizes = {
-      freeze: 'お休み券',
-      advance: '前倒しクリア券',
-      hint: 'ヒント券',
-      spin: 'もう一回',
-    };
-    const before = {};
-    for (const ticket of Object.keys(prizes))
-      before[ticket] = await balance(page, ticket);
-    await button(page, 'ガチャを回す').click();
-    await text(page, '抽選しました').waitFor();
-    const result = await page.locator('#spinResult strong').innerText();
-    const winner = Object.keys(prizes).find(
-      (ticket) => result === `${prizes[ticket]}！`,
+    await main.getByText('届くまでの流れ').waitFor();
+    await capture('welcome');
+    await login(page);
+    await main.getByLabel('宛先').waitFor();
+    assert.equal(
+      await main
+        .getByLabel('宛先')
+        .getByRole('option', { name: '自分', exact: true })
+        .count(),
+      0,
     );
-    assert.ok(winner, `想定外のガチャ結果: ${result}`);
-    for (const ticket of Object.keys(prizes)) {
-      assert.equal(
-        await balance(page, ticket),
-        before[ticket] - Number(ticket === 'spin') + Number(ticket === winner),
-        prizes[ticket],
-      );
-    }
-    await text(
-      page.locator('#ticketLog'),
-      winner === 'spin' ? 'ガチャでもう一回' : 'ガチャで当選',
-    ).waitFor();
+    await capture('write');
   });
-
-  await step('capsule', async () => {
-    await nav.getByRole('link', { name: 'カプセル', exact: true }).click();
-    const capsule = page.locator('#capsule-letter-a');
-    const body =
-      '最初の一歩を覚えていますか。今日まで走り続けた自分を、思いきり褒めてあげよう。';
-    await text(capsule, '封印中').waitFor();
-    assert.equal(await text(page, body).count(), 0);
-    await button(
-      page.getByRole('region', { name: 'デモ時計' }),
-      '+1日',
-    ).click();
+  await step('write', async () => {
+    await main.getByLabel('宛先').selectOption({ label: '佐藤 葵' });
+    await button(main, '伸びしろ').click();
+    await main.getByLabel('本文').fill(body);
+    await button(main, '封印して送る').click();
     await page
-      .locator('#offset')
-      .filter({ hasText: /^\+1日$/ })
+      .getByText('フィードバックを封印しました。', { exact: true })
+      .first()
       .waitFor();
-    await text(capsule, '開封できます').waitFor();
-    await button(capsule, 'カプセルを開封').click();
-    await text(page.locator('#memory-letter-a'), body).waitFor();
+    await go('書いたもの');
+    const letter = main.getByRole('article').filter({ hasText: body });
+    await letter.getByText('封印中', { exact: true }).waitFor();
+    await letter.getByText('佐藤 葵 さんへ').waitFor();
+    await letter.getByText('伸びしろ', { exact: true }).waitFor();
+    await capture('sent');
   });
-
-  await step('discover', async () => {
-    await logout(page);
-    await login(page, supporter);
-    await nav.getByRole('link', { name: 'みんなの挑戦' }).click();
-    const challenge = page.getByRole('article').filter({
-      has: page.getByRole('heading', { name: '筋トレ', exact: true }),
-    });
-    await button(challenge, '応援する').click();
-    await button(challenge, '応援済み').waitFor();
-    await challenge.getByRole('link', { name: 'ケンジ' }).click();
-    await page
-      .getByRole('heading', { name: 'ケンジさんのプロフィール' })
-      .waitFor();
-    await button(page, 'フォローする').click();
-    await page
-      .getByRole('button', { name: 'フォロー中', pressed: true })
-      .waitFor();
+  await step('delete', async () => {
+    const letter = main.getByRole('article').filter({ hasText: body });
+    page.once('dialog', (dialog) => dialog.accept());
+    await button(letter, '削除').click();
+    await main.getByText('田中 蓮 さんへ').waitFor();
+    await letter.waitFor({ state: 'detached' });
+    await go('受信箱');
+    await go('書いたもの');
+    await main.getByText('田中 蓮 さんへ').waitFor();
+    assert.equal(await letter.count(), 0);
   });
-
+  await step('sealed-inbox', async () => {
+    await go('受信箱');
+    const card = main.getByText(/に 2 件が届く予定です/);
+    openDate = (await card.innerText()).slice(0, 10);
+    for (const hidden of [...sealed, '高橋 颯', '伊藤 凛'])
+      assert.equal(await main.getByText(hidden, { exact: false }).count(), 0);
+    assert.equal(await main.getByRole('article').count(), 3);
+    await capture('inbox-sealed');
+  });
+  await step('delivery', async () => {
+    await button(page, '開封日まで進める').click();
+    await page
+      .getByRole('complementary', { name: 'デモ操作' })
+      .getByText(openDate, { exact: true })
+      .waitFor();
+    if (await button(page.getByRole('banner'), 'ログイン').isVisible())
+      await login(page);
+    for (const message of sealed)
+      await main.getByText(message, { exact: false }).waitFor();
+    assert.equal(await main.getByRole('article').count(), 5);
+    assert.equal(await main.getByText('開封日まで封印中').count(), 0);
+    await capture('inbox-delivered');
+  });
+  await step('analytics', async () => {
+    await go('アナリティクス');
+    await main.getByRole('heading', { name: '株式会社アクメ' }).waitFor();
+    assert.equal(await main.locator('tbody tr').count(), 6);
+    assert.equal(await main.getByRole('definition').first().innerText(), '11');
+    assert.doesNotMatch(await main.innerText(), /ベータワークス|山田 健/);
+    await button(main, '保存').waitFor();
+    await capture('analytics');
+  });
   await step('notifications', async () => {
-    await logout(page);
-    await login(page, 'ケンジ');
     await nav.getByRole('link', { name: /^通知/ }).click();
-    await page.getByRole('heading', { name: '通知センター' }).waitFor();
-    for (const message of [
-      '「筋トレ」を応援しました',
-      'あなたをフォローしました',
-    ]) {
-      await page
-        .getByRole('listitem')
-        .filter({ hasText: `${supporter}さんが${message}` })
-        .waitFor();
-    }
+    await main
+      .getByText('フィードバックが2件届きました。受信箱で読めます。')
+      .waitFor();
+    await nav.getByRole('link', { name: '通知', exact: true }).waitFor();
+    await capture('notifications');
   });
 }
 
-const port = await freePort();
+const port = process.env.PEERPOST_E2E_PORT ?? (await freePort());
 const url = `http://${host}:${port}`;
-const dataDir = await mkdtemp(join(tmpdir(), 'streakseal-e2e-'));
+const dataDir = await mkdtemp(join(tmpdir(), 'peerpost-e2e-'));
 let server, browser;
 const interrupt = () => {
   if (server?.pid) signalGroup(server.pid, 'SIGTERM');
@@ -194,7 +178,7 @@ try {
     'npm',
     ['run', 'dev', '--', '--hostname', host, '--port', String(port)],
     {
-      env: { ...process.env, STREAKSEAL_DATA_DIR: dataDir },
+      env: { ...process.env, PEERPOST_DATA_DIR: dataDir },
       stdio: 'inherit',
       detached: true,
     },

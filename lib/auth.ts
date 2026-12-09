@@ -1,9 +1,9 @@
-// Better Auth への移行時は better-auth の Drizzle アダプタを同じ PGlite DB に接続し、
+// peerpost の Better Auth への移行時は better-auth の Drizzle アダプタを同じ PGlite DB に接続し、
 // app/api/auth/[...all]/route.ts にハンドラをマウントする。セッション解決と signIn / signOut
 // を Better Auth の実装に差し替え、withActor / actorId によるドメインへの伝搬は維持する。
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-export const SESSION_COOKIE = 'streakseal_session';
+const SESSION_COOKIE = 'peerpost_session';
 const actors = new AsyncLocalStorage<string | null>();
 
 export function withActor<T>(

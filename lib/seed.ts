@@ -1,244 +1,212 @@
-import type {
-  Habit,
-  Capsule,
-  Database,
-  Frequency,
-  Category,
-  Visibility,
-  User,
-} from './types';
-export const defaultUsers = (): User[] => [
-  { id: 'me', name: '自分', bio: '継続の記録をつけています。' },
-  { id: 'miho', name: 'ミホ', bio: '読書と編み物が好きです。' },
-  { id: 'kenji', name: 'ケンジ', bio: '筋トレで体づくりをしています。' },
-  { id: 'aoi', name: 'あおい', bio: 'ピアノと日記を続けています。' },
-  { id: 'sora', name: 'そら', bio: '学習の記録をつけています。' },
-];
+import type { Database, Feedback, FeedbackCategory, User } from './types';
+
+export function deliveryText(count: number) {
+  return `フィードバックが${count}件届きました。受信箱で読めます。`;
+}
+
 export default function seed(
   today: string,
   addDays: (date: string, days: number) => string,
-  periodKey: (date: string, frequency: Frequency) => string,
-  createMilestones: (habit: Habit) => Extract<Capsule, { kind: 'milestone' }>[],
+  nextOpenDate: (date: string) => string,
 ): Database {
-  const date = (days: number) => addDays(today, days);
-  const habit = (
-    id: string,
-    name: string,
-    ownerId: string,
-    frequency: Frequency,
-    days: number,
-    category: Category,
-    visibility: Visibility = 'public',
-  ): Habit => ({
+  const upcoming = nextOpenDate(today);
+  const previous = addDays(today, -14);
+  const user = (id: string, name: string, bio: string): User => ({
     id,
     name,
-    ownerId,
-    frequency,
-    createdDate: date(days),
-    category,
-    visibility,
-    freezeGrantStreaks: [],
+    bio,
   });
-  const habits: Habit[] = [
-    {
-      id: 'run',
-      ownerId: 'me',
-      visibility: 'public',
-      category: '運動',
-      name: 'ランニング',
-      frequency: 'daily',
-      createdDate: date(-40),
-      freezeGrantStreaks: [30],
-    },
-    {
-      id: 'english',
-      ownerId: 'me',
-      visibility: 'public',
-      category: '学習',
-      name: '英語の勉強',
-      frequency: 'weekly',
-      createdDate: date(-70),
-      freezeGrantStreaks: [],
-    },
-    {
-      id: 'early',
-      ownerId: 'me',
-      visibility: 'private',
-      category: '生活',
-      name: '早起き',
-      frequency: 'daily',
-      createdDate: date(-30),
-      freezeGrantStreaks: [],
-    },
-    habit('miho-book', '読書', 'miho', 'daily', -25, '学習'),
-    habit('miho-knit', '編み物', 'miho', 'weekly', -35, '創作'),
-    habit('kenji-gym', '筋トレ', 'kenji', 'daily', -60, '運動'),
-    habit('aoi-piano', 'ピアノの練習', 'aoi', 'weekly', -49, '創作'),
-    habit('aoi-diary', '日記', 'aoi', 'daily', -20, '生活'),
-    habit('sora-study', 'プログラミング学習', 'sora', 'daily', -15, '学習'),
-    habit(
-      'sora-weight',
-      '体重を記録',
-      'sora',
-      'monthly',
-      -90,
-      '生活',
-      'private',
-    ),
+  const acme = [
+    user('me', '自分', 'プロダクト開発チームのリーダー。'),
+    user('sato', '佐藤 葵', 'プロダクトマネージャー。'),
+    user('tanaka', '田中 蓮', 'エンジニア。'),
+    user('suzuki', '鈴木 咲', 'デザイナー。'),
+    user('takahashi', '高橋 颯', 'エンジニア。'),
+    user('ito', '伊藤 凛', 'カスタマーサクセス。'),
   ];
-  const checkins = Object.fromEntries(
-    habits.map((habit) => [habit.id, new Set<string>()]),
-  );
-  const freezes = Object.fromEntries(
-    habits.map((habit) => [habit.id, new Set<string>()]),
-  );
-  const prechecks = Object.fromEntries(
-    habits.map((habit) => [habit.id, new Set<string>()]),
-  );
-  for (let days = -40; days < 0; days++) checkins.run.add(date(days));
-  for (let days = -70; days <= 0; days += 7)
-    checkins.english.add(periodKey(date(days), 'weekly'));
-  const frozenWeek = periodKey(date(-21), 'weekly');
-  checkins.english.delete(frozenWeek);
-  freezes.english.add(frozenWeek);
-  for (let days = -30; days < -10; days++) checkins.early.add(date(days));
-  for (const habit of habits.filter((item) => item.ownerId !== 'me')) {
-    if (habit.frequency === 'monthly') {
-      for (let offset = 1; offset <= 3; offset++) {
-        const month = new Date(`${today.slice(0, 7)}-01`);
-        month.setUTCMonth(month.getUTCMonth() - offset);
-        checkins[habit.id].add(periodKey(month.toISOString(), 'monthly'));
-      }
-    } else {
-      const end =
-        habit.id === 'kenji-gym'
-          ? today
-          : habit.id === 'aoi-diary'
-            ? date(-6)
-            : addDays(periodKey(today, habit.frequency), -1);
-      for (
-        let key = periodKey(habit.createdDate, habit.frequency);
-        key <= end;
-        key = addDays(key, habit.frequency === 'weekly' ? 7 : 1)
-      )
-        checkins[habit.id].add(key);
-    }
-  }
-  const capsule = (
-    id: string,
-    habitId: string,
-    title: string,
+  const beta = [
+    user('yamada', '山田 健', '営業チームのリーダー。'),
+    user('nakamura', '中村 美咲', '営業。'),
+    user('kobayashi', '小林 翔', 'マーケター。'),
+    user('kato', '加藤 結', '営業。'),
+  ];
+  const feedback: Feedback[] = [];
+  function add(
+    tenantId: string,
+    fromUserId: string,
+    toUserId: string,
+    category: FeedbackCategory,
     body: string,
-    created: number,
-    open: number,
-    authorName = '自分',
-    opened: number | null = null,
-  ): Capsule => ({
-    id,
-    habitId,
-    kind: 'letter',
-    title,
-    body,
-    createdDate: date(created),
-    openDate: date(open),
-    openedDate: opened === null ? null : date(opened),
-    authorName,
-    authorType: authorName === '自分' ? 'self' : 'supporter',
-  });
+    offset: number,
+    openDate: string,
+  ) {
+    feedback.push({
+      id: `feedback-${feedback.length + 1}`,
+      tenantId,
+      fromUserId,
+      toUserId,
+      category,
+      body,
+      createdDate: addDays(today, offset),
+      openDate,
+      notifiedDate: openDate === previous ? previous : null,
+    });
+  }
+  add(
+    'acme',
+    'sato',
+    'me',
+    'strength',
+    'プロジェクトの遅延リスクを早い段階で共有してくれたおかげで、チーム全体の計画を立て直せました。',
+    -40,
+    previous,
+  );
+  add(
+    'acme',
+    'tanaka',
+    'me',
+    'growth',
+    '会議での発言が要点に集中しすぎて、背景の共有が少ないことがあります。最初に前提を一言添えてもらえると助かります。',
+    -35,
+    previous,
+  );
+  add(
+    'acme',
+    'suzuki',
+    'me',
+    'strength',
+    'デザインの意図を言語化して伝えてくれるので、認識のずれが減りました。',
+    -30,
+    previous,
+  );
+  add(
+    'acme',
+    'suzuki',
+    'ito',
+    'strength',
+    '顧客対応の記録が丁寧で、開発側が状況を把握しやすいです。',
+    -33,
+    previous,
+  );
+  add(
+    'acme',
+    'takahashi',
+    'me',
+    'strength',
+    'コードレビューが速くて的確です。指摘の理由まで書いてくれるので学びが多いです。',
+    -3,
+    upcoming,
+  );
+  add(
+    'acme',
+    'ito',
+    'me',
+    'growth',
+    '顧客の声をもう少し頻繁に共有してもらえると、開発の優先順位がつけやすくなります。',
+    -2,
+    upcoming,
+  );
+  add(
+    'acme',
+    'me',
+    'sato',
+    'strength',
+    '顧客インタビューの段取りが的確で、開発側が本質に集中できました。',
+    -5,
+    upcoming,
+  );
+  add(
+    'acme',
+    'me',
+    'tanaka',
+    'growth',
+    '設計の判断理由をドキュメントに残してもらえると、後から追う人が助かります。',
+    -4,
+    upcoming,
+  );
+  add(
+    'acme',
+    'sato',
+    'tanaka',
+    'strength',
+    '障害対応の切り分けが速く、チームの安心感につながっています。',
+    -20,
+    upcoming,
+  );
+  add(
+    'acme',
+    'tanaka',
+    'suzuki',
+    'growth',
+    '画面の状態遷移を先に共有してもらえると、実装の手戻りが減ります。',
+    -18,
+    upcoming,
+  );
+  add(
+    'acme',
+    'ito',
+    'sato',
+    'strength',
+    '顧客の温度感を数字と一緒に伝えてくれるので、優先順位の議論が前に進みます。',
+    -6,
+    upcoming,
+  );
+  add(
+    'beta',
+    'yamada',
+    'nakamura',
+    'strength',
+    '商談の事前準備が徹底していて、顧客からの信頼につながっています。',
+    -30,
+    previous,
+  );
+  add(
+    'beta',
+    'nakamura',
+    'yamada',
+    'growth',
+    '方針の変更はもう少し早めに共有してもらえると、現場の調整が楽になります。',
+    -7,
+    upcoming,
+  );
+  add(
+    'beta',
+    'kobayashi',
+    'kato',
+    'strength',
+    '資料の見せ方が分かりやすく、提案の通過率が上がっています。',
+    -9,
+    upcoming,
+  );
   return {
+    currentUserId: 'me',
     dayOffset: 0,
     settledDate: today,
-    users: defaultUsers(),
     accounts: [],
     sessions: [],
-    currentUserId: 'me',
-    notifications: [],
-    follows: [
-      { followerId: 'me', followeeId: 'miho' },
-      { followerId: 'me', followeeId: 'kenji' },
+    users: [...acme, ...beta],
+    tenants: [
+      { id: 'acme', name: '株式会社アクメ', openDate: upcoming },
+      { id: 'beta', name: '株式会社ベータワークス', openDate: upcoming },
     ],
-    cheers: [
-      { habitId: 'run', fromUserId: 'miho', date: date(-2) },
-      { habitId: 'run', fromUserId: 'kenji', date: date(-1) },
-      { habitId: 'kenji-gym', fromUserId: 'me', date: date(-1) },
-      { habitId: 'miho-book', fromUserId: 'aoi', date: date(-2) },
-      { habitId: 'miho-book', fromUserId: 'me', date: date(0) },
-      { habitId: 'aoi-piano', fromUserId: 'sora', date: date(-3) },
-    ],
-    habits,
-    checkins,
-    freezes,
-    repairs: Object.fromEntries(
-      habits.map(({ id }) => [id, new Set<string>()]),
+    memberships: Object.entries({ acme, beta }).flatMap(([tenantId, users]) =>
+      users.map(({ id }, index) => ({
+        tenantId,
+        userId: id,
+        role: index === 0 ? ('admin' as const) : ('member' as const),
+      })),
     ),
-    prechecks,
-    supportRequests: [
-      {
-        token: 'demo-request',
-        habitId: 'english',
-        note: '来月、英語の試験を受けます。応援メッセージをもらえると頑張れます！',
-        createdDate: date(-2),
-        status: 'pending',
-        capsuleId: null,
-      },
-    ],
-    wallets: { me: { spins: 1, freeze: 2, advance: 1, hint: 1 } },
-    gachaLogs: {},
-    ticketLogs: {
-      me: [
-        {
-          date: date(-21),
-          action: 'use',
-          ticket: 'freeze',
-          label: '英語の勉強の欠けをカバー',
-        },
-      ],
-    },
-    capsules: [
-      capsule(
-        'letter-a',
-        'run',
-        '1か月続けた自分へ',
-        '最初の一歩を覚えていますか。今日まで走り続けた自分を、思いきり褒めてあげよう。',
-        -30,
-        1,
+    feedback,
+    notifications: ['me', 'ito', 'nakamura'].map((userId) => ({
+      id: `delivery-${userId}`,
+      userId,
+      type: 'delivery',
+      text: deliveryText(
+        feedback.filter((item) => item.toUserId === userId && item.notifiedDate)
+          .length,
       ),
-      capsule(
-        'letter-b',
-        'run',
-        '走り続けるあなたへ',
-        '毎日少しずつ進む姿に、私も元気をもらっています。次は一緒に走ろう！',
-        -5,
-        20,
-        'ミホ',
-      ),
-      capsule(
-        'letter-c',
-        'english',
-        '積み重ねた時間に',
-        '最初は聞き取れなかった言葉が、少しずつわかるようになったね。来週も楽しんで。',
-        -35,
-        -5,
-        '自分',
-        -5,
-      ),
-      capsule(
-        'letter-d',
-        'early',
-        '朝の光を浴びる自分へ',
-        '静かな朝を楽しめていますか。',
-        -30,
-        -3,
-      ),
-      ...habits
-        .flatMap(createMilestones)
-        .map((item) =>
-          item.habitId === 'run' && item.milestoneTarget === 10
-            ? { ...item, openedDate: date(-30) }
-            : item.habitId === 'miho-book' && item.milestoneTarget === 10
-              ? { ...item, openedDate: date(-3) }
-              : item,
-        ),
-    ],
+      date: previous,
+      read: false,
+    })),
   };
 }

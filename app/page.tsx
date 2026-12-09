@@ -1,214 +1,175 @@
 'use client';
 
-import { DialogButton, Heading, useApp } from './app-shell';
-import {
-  CheckinButton,
-  FeaturedCapsule,
-  HabitCard,
-  MemoryCard,
-  TimelineLegend,
-} from './cards';
-import { frequency, frequencyLabel } from './labels';
-import { Wallet } from './wallet';
+import Link from 'next/link';
+import { useState } from 'react';
+import type {
+  FeedbackCategory,
+  InboxView,
+  MemberView,
+  SentFeedbackView,
+} from '../lib/types';
+import { nextOpenDate } from '../lib/open-date';
+import { api, categories, Data, Heading, useWorkspace } from './workspace';
 
-export default function HomePage() {
-  const {
-    me,
-    dashboard,
-    active,
-    habits,
-    action,
-    onOpened,
-    prize,
-    spinning,
-    spin,
-  } = useApp();
-  const { capsules = [], history = [], wallet } = dashboard ?? {};
-  const archived = habits.filter((habit) => habit.archived);
-  const sortable = habits.filter((habit) => !habit.graduated);
-  const graduations = capsules
-    .filter((item) => item.status === 'opened')
-    .filter((item) => item.kind === 'graduation');
-  const pending = active.filter(
-    (habit) =>
-      habit.status === 'active' &&
-      habit.isDueToday &&
-      !habit.checkedCurrentPeriod,
-  );
-  const byId = new Map(habits.map((habit) => [habit.id, habit]));
-  const forMe = capsules.filter(
-    (item) => !item.promise || item.promise.toUserId === me?.id,
-  );
-  const openable = forMe.filter((item) => item.status === 'openable');
-  const sealed = forMe.filter((item) => item.status === 'sealed');
-  const featured =
-    openable.find((item) => item.kind !== 'milestone') ||
-    openable.at(0) ||
-    sealed
-      .filter((item) => item.kind !== 'milestone')
-      .sort((first, second) => first.remainingDays - second.remainingDays)
-      .at(0);
-  const remainingDays =
-    featured && 'remainingDays' in featured
-      ? featured.remainingDays
-      : undefined;
-  const summary = !dashboard
-    ? ''
-    : openable.length
-      ? `開けられる手紙が${openable.length}通あります。`
-      : featured
-        ? featured.status === 'sealed' && featured.conditions.length
-          ? `封をした手紙が${sealed.length}通。次の手紙には追加の開封条件があります。`
-          : `封をした手紙が${sealed.length}通。いちばん近い開封は${remainingDays === 1 ? '明日' : `${remainingDays}日後`}です。`
-        : '最初の手紙を書いて、封をしてみましょう。';
+const steps = [
+  [
+    '書き留める',
+    '同じチームの相手を選び、強みや伸びしろを具体的な言葉にします。',
+  ],
+  [
+    '開封日を待つ',
+    '手紙は封筒の中へ。届く日まで、相手には差出人も内容も見えません。',
+  ],
+  [
+    '読み返す',
+    '開封日に、差出人の名前とともに届きます。次の対話に役立てましょう。',
+  ],
+];
+const load = () =>
+  Promise.all([
+    api<MemberView[]>('members'),
+    api<InboxView>('inbox'),
+    api<SentFeedbackView[]>('feedback'),
+  ]);
 
+export default function WritePage() {
+  const { state, login, busy, run } = useWorkspace();
+  const [category, setCategory] = useState<FeedbackCategory>('strength');
+  const [body, setBody] = useState('');
+  if (!state.me)
+    return (
+      <>
+        <section className="welcome panel">
+          <div>
+            <span className="eyebrow">PEERPOST　/　TEAM LETTERS</span>
+            <h1>
+              今日の気づきを、
+              <br />
+              未来の同僚へ。
+            </h1>
+            <p>
+              peerpost は、タイムカプセル型のピアレビュー。
+              <br />
+              一緒に働く中で見つけた強みや伸びしろを、記名の手紙にして開封日に届けます。
+            </p>
+            <button className="primary" onClick={login}>
+              ログインして書く
+            </button>
+          </div>
+          <div className="stationery" aria-hidden="true">
+            <span className="stamp">P</span>
+            <span className="address">チームのあなたへ</span>
+            <span className="postmark">PEERPOST　/　CORRESPONDENCE</span>
+          </div>
+        </section>
+        <h2 className="section-title">届くまでの流れ</h2>
+        <div className="steps">
+          {steps.map(([title, copy], index) => (
+            <article className="panel" key={title}>
+              <span className="eyebrow">STEP　0{index + 1}</span>
+              <h3>{title}</h3>
+              <p>{copy}</p>
+            </article>
+          ))}
+        </div>
+      </>
+    );
+  const openDate =
+    state.tenant && state.tenant.openDate > state.today
+      ? state.tenant.openDate
+      : nextOpenDate(state.today);
   return (
     <>
-      <section className="hero" aria-labelledby="heroTitle">
-        <div className="hero-copy">
-          <h1 id="heroTitle">
-            <span>続けた日だけ、</span>
-            <span>手紙はひらく。</span>
-          </h1>
-          <p className="hero-lead">
-            習慣を決めて、未来の自分への手紙に封をする。続いていれば開封日にひらき、途切れたら封は閉じたまま。書いたあなたにも、それまで本文は読めません。
-          </p>
-          <p className="hero-summary" aria-live="polite">
-            {me
-              ? summary
-              : 'ログインすると、自分の挑戦の記録や、応援・フォローが使えます。'}
-          </p>
-          {!me && <DialogButton id="loginDialog" label="ログイン" />}
-        </div>
-        {me && (
-          <FeaturedCapsule
-            item={featured}
-            habit={featured && byId.get(featured.habitId)}
-            open={() =>
-              featured &&
-              action(
-                `capsules/${featured.id}/open`,
-                {},
-                'カプセルを開封しました',
-                () => onOpened(featured.id),
-              )
-            }
-          />
-        )}
-      </section>
-      {me && (
-        <>
-          {dashboard && (
-            <section className="section">
-              <Heading title="今日のチェックイン" />
-              {pending.length ? (
-                <ul className="today-checkins">
-                  {pending.map((habit) => {
-                    const [, unit] = frequency[habit.frequency];
-                    return (
-                      <li key={habit.id}>
-                        <div>
-                          <strong>{habit.name}</strong>
-                          <p className="habit-sub">
-                            <span>{frequencyLabel(habit)}</span>
-                            <span>
-                              {habit.currentStreak}
-                              {unit}継続
-                            </span>
-                            <span>
-                              {habit.frequency === 'daily' ||
-                              habit.frequency === 'weekdays'
-                                ? '今日まで'
-                                : `あと${habit.periodRemainingDays}日`}
-                            </span>
-                          </p>
-                        </div>
-                        <CheckinButton habit={habit} action={action} />
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="empty">今日の分は全部チェックイン済みです。</p>
-              )}
-            </section>
-          )}
-          <Wallet
-            action={action}
-            wallet={wallet}
-            history={history}
-            prize={prize}
-            spinning={spinning}
-            spin={spin}
-          />
-          <section id="habits" className="section">
-            <Heading
-              title="習慣"
-              count={{ id: 'habitCount', value: dashboard && active.length }}
+      <Heading index="01　COMPOSE" title="フィードバックを書く">
+        一緒に働く中で気づいたことを、同僚への手紙に。
+      </Heading>
+      <Data load={load}>
+        {([members, inbox, sent]) => (
+          <div className="columns">
+            <form
+              className="panel letter-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const toUserId = new FormData(event.currentTarget).get(
+                  'toUserId',
+                );
+                void run(
+                  () => api('feedback', 'POST', { toUserId, category, body }),
+                  'フィードバックを封印しました。',
+                );
+              }}
             >
-              <DialogButton id="habitDialog" label="習慣を追加" />
-            </Heading>
-            <div className="habitlist" id="habitList">
-              {active.map((habit) => (
-                <HabitCard
-                  key={habit.id}
-                  habit={habit}
-                  wallet={wallet!}
-                  first={habit === sortable[0]}
-                  last={habit === sortable.at(-1)}
-                  action={action}
-                />
-              ))}
-            </div>
-            {active.length > 0 && <TimelineLegend />}
-            {dashboard && !active.length && (
-              <p className="empty">
-                習慣を追加すると、ここで毎日のチェックインができます。
-              </p>
-            )}
-            <section id="archivedHabits" hidden={!archived.length}>
-              <h3>
-                アーカイブ済みの習慣（
-                <span id="archivedHabitCount">{archived.length}</span>件）
-              </h3>
-              <ul id="archivedHabitList">
-                {archived.map((habit) => (
-                  <li className="archived-habit" key={habit.id}>
-                    <span>{habit.name}</span>
+              <h2>新しい手紙</h2>
+              <label>
+                宛先
+                <select name="toUserId" defaultValue="" required>
+                  <option value="" disabled>
+                    メンバーを選択
+                  </option>
+                  {members
+                    .filter((member) => !member.isMe)
+                    .map((member) => (
+                      <option value={member.id} key={member.id}>
+                        {member.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <fieldset>
+                <legend>カテゴリ</legend>
+                <div className="actions">
+                  {(['strength', 'growth'] as const).map((value) => (
                     <button
-                      className="quiet"
-                      data-unarchive={habit.id}
-                      onClick={() =>
-                        action(
-                          `habits/${habit.id}/unarchive`,
-                          {},
-                          '習慣を一覧に戻しました',
-                        )
-                      }
+                      className={value}
+                      key={value}
+                      type="button"
+                      aria-pressed={category === value}
+                      onClick={() => setCategory(value)}
                     >
-                      戻す
+                      {categories[value]}
                     </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            {graduations.length > 0 && (
-              <section>
-                <h3>卒業した習慣（{graduations.length}件）</h3>
-                <div className="memories">
-                  {graduations.map((item) => (
-                    <MemoryCard
-                      key={item.id}
-                      item={item}
-                      habit={byId.get(item.habitId)}
-                    />
                   ))}
                 </div>
-              </section>
-            )}
-          </section>
-        </>
-      )}
+              </fieldset>
+              <label>
+                本文
+                <textarea
+                  required
+                  rows={6}
+                  placeholder="心に残った場面や行動を、具体的に書いてみましょう。"
+                  value={body}
+                  onChange={(event) => setBody(event.target.value)}
+                />
+              </label>
+              <small>{Array.from(body).length} / 1000 文字</small>
+              <p className="sealed">
+                このフィードバックは {openDate} に届きます
+              </p>
+              <button
+                className="primary"
+                disabled={
+                  busy || !body.trim() || Array.from(body.trim()).length > 1000
+                }
+              >
+                封印して送る
+              </button>
+            </form>
+            <aside className="panel summary">
+              <span className="eyebrow">MY LETTERS</span>
+              <h2>自分の状況</h2>
+              <dl>
+                <dt>封印中の受信件数</dt>
+                <dd>{inbox.sealedCount} 件</dd>
+                <dt>次回開封日</dt>
+                <dd>{inbox.nextOpenDate ?? openDate}</dd>
+                <dt>書いた件数</dt>
+                <dd>{sent.length} 件</dd>
+              </dl>
+              <Link href="/sent">書いたものを見る →</Link>
+            </aside>
+          </div>
+        )}
+      </Data>
     </>
   );
 }
