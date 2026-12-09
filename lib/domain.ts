@@ -4,6 +4,7 @@ import { nextOpenDate } from './open-date';
 import type {
   AnalyticsView,
   Database,
+  DeliveredFeedbackView,
   Draft,
   DraftView,
   Feedback,
@@ -11,6 +12,7 @@ import type {
   MeView,
   MemberView,
   NotificationView,
+  ReviewView,
   SentFeedbackView,
   StateView,
   User,
@@ -369,13 +371,29 @@ export function domain(db: Database) {
     db.feedback.splice(index, 1);
     return { ok: true };
   }
-  function inbox(): InboxView {
+  function receivedFeedback() {
     const tenant = currentTenant();
-    const day = today();
-    const items = db.feedback.filter(
+    return db.feedback.filter(
       (item) =>
         item.tenantId === tenant.id && item.toUserId === db.currentUserId,
     );
+  }
+  function deliveredFeedback(items: Feedback[], day: string) {
+    return items
+      .filter((item) => item.openDate <= day)
+      .sort(
+        (first, second) =>
+          second.openDate.localeCompare(first.openDate) ||
+          second.createdDate.localeCompare(first.createdDate),
+      )
+      .map((item) => ({
+        ...content(item),
+        fromUser: summary(byId(db.users, item.fromUserId)),
+      }));
+  }
+  function inbox(): InboxView {
+    const items = receivedFeedback();
+    const day = today();
     const sealedDates = items
       .filter((item) => item.openDate > day)
       .map((item) => item.openDate)
@@ -383,17 +401,24 @@ export function domain(db: Database) {
     return {
       sealedCount: sealedDates.length,
       nextOpenDate: sealedDates[0] ?? null,
-      delivered: items
-        .filter((item) => item.openDate <= day)
-        .sort(
-          (first, second) =>
-            second.openDate.localeCompare(first.openDate) ||
-            second.createdDate.localeCompare(first.createdDate),
-        )
-        .map((item) => ({
-          ...content(item),
-          fromUser: summary(byId(db.users, item.fromUserId)),
-        })),
+      delivered: deliveredFeedback(items, day),
+    };
+  }
+  function review(): ReviewView {
+    const groups = new Map<string, DeliveredFeedbackView[]>();
+    for (const item of deliveredFeedback(receivedFeedback(), today())) {
+      const letters = groups.get(item.openDate);
+      if (letters) letters.push(item);
+      else groups.set(item.openDate, [item]);
+    }
+    return {
+      periods: Array.from(groups, ([openDate, letters]) => ({
+        openDate,
+        strength: letters.filter((item) => item.category === 'strength'),
+        growth: letters.filter((item) => item.category === 'growth'),
+        totalCount: letters.length,
+        senderCount: new Set(letters.map((item) => item.fromUser.id)).size,
+      })),
     };
   }
   function analytics(): AnalyticsView {
@@ -489,6 +514,7 @@ export function domain(db: Database) {
     sentFeedback,
     deleteFeedback,
     inbox,
+    review,
     analytics,
     setOpenDate,
     notifications,

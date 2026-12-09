@@ -93,13 +93,23 @@ export interface SentFeedbackView extends FeedbackContent {
   toUser: UserSummary;
   status: 'sealed' | 'delivered';
 }
-interface DeliveredFeedbackView extends FeedbackContent {
+export interface DeliveredFeedbackView extends FeedbackContent {
   fromUser: UserSummary;
 }
 export interface InboxView {
   sealedCount: number;
   nextOpenDate: string | null;
   delivered: DeliveredFeedbackView[];
+}
+interface ReviewPeriod {
+  openDate: string;
+  strength: DeliveredFeedbackView[];
+  growth: DeliveredFeedbackView[];
+  totalCount: number;
+  senderCount: number;
+}
+export interface ReviewView {
+  periods: ReviewPeriod[];
 }
 export interface AnalyticsView {
   tenant: Tenant;

@@ -280,6 +280,12 @@ dialog {
 .summary dl {
   margin: 15px 0;
 }
+.period-selector {
+  margin-bottom: 18px;
+}
+.review-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 dt,
 footer,
 time {
@@ -412,6 +418,9 @@ footer button {
   background: var(--muted-surface);
   border-radius: 10px;
 }
+.review-metrics {
+  grid-template-columns: repeat(4, 1fr);
+}
 .metrics dd {
   font-size: 26px;
 }
@@ -490,6 +499,9 @@ dialog::backdrop {
   }
   .metrics {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .review-metrics {
+    grid-template-columns: repeat(2, 1fr);
   }
   .mast {
     flex-wrap: wrap;

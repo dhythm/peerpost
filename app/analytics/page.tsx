@@ -9,7 +9,7 @@ export default function AnalyticsPage() {
   const { run, busy, state } = useWorkspace();
   return (
     <>
-      <Heading index="04　ANALYTICS" title="アナリティクス">
+      <Heading index="05　ANALYTICS" title="アナリティクス">
         管理者ビューのモックです。
       </Heading>
       <Data load={load}>

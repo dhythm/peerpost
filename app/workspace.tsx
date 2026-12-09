@@ -31,6 +31,7 @@ export async function api<T>(
 
 export const Workspace = createContext<{
   state: StateView;
+  version: number;
   login: () => void;
   busy: boolean;
   run: (operation: () => Promise<unknown>, message: string) => Promise<boolean>;

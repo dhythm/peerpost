@@ -17,6 +17,7 @@ const pages = [
   ['/', '書く'],
   ['/sent', '書いたもの'],
   ['/inbox', '受信箱'],
+  ['/review', 'ふりかえり'],
   ['/analytics', 'アナリティクス'],
   ['/notifications', '通知'],
 ];
@@ -148,8 +149,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       {state ? (
-        <Workspace.Provider value={{ state, login, run, busy, clearUnread }}>
-          <main className="wrap" key={`${state.me?.id}:${version}`}>
+        <Workspace.Provider
+          value={{ state, version, login, run, busy, clearUnread }}
+        >
+          <main
+            className="wrap"
+            key={
+              path === '/review' ? state.me?.id : `${state.me?.id}:${version}`
+            }
+          >
             {state.me || path === '/' ? (
               children
             ) : (
