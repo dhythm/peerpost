@@ -86,6 +86,16 @@ export const actions = pgTable('actions', {
   done: boolean().notNull(),
   createdDate: required(),
 });
+export const thanks = pgTable('thanks', {
+  id: text().primaryKey(),
+  position: position(),
+  tenantId: required().references(() => tenants.id),
+  feedbackId: required().references(() => feedback.id),
+  fromUserId: required().references(() => users.id),
+  toUserId: required().references(() => users.id),
+  body: required(),
+  createdDate: required(),
+});
 export const notifications = pgTable('notifications', {
   id: text().primaryKey(),
   position: position(),
@@ -111,4 +121,5 @@ export const ddl = [
   sql`CREATE TABLE IF NOT EXISTS app_state (key text PRIMARY KEY, value jsonb NOT NULL)`,
   sql`CREATE TABLE IF NOT EXISTS drafts (id text PRIMARY KEY, position integer NOT NULL, "tenantId" text NOT NULL REFERENCES tenants DEFERRABLE INITIALLY DEFERRED, "userId" text NOT NULL REFERENCES users DEFERRABLE INITIALLY DEFERRED, "toUserId" text, category text NOT NULL, body text NOT NULL, "createdDate" text NOT NULL, "updatedDate" text NOT NULL)`,
   sql`CREATE TABLE IF NOT EXISTS actions (id text PRIMARY KEY, position integer NOT NULL, "tenantId" text NOT NULL REFERENCES tenants DEFERRABLE INITIALLY DEFERRED, "userId" text NOT NULL REFERENCES users DEFERRABLE INITIALLY DEFERRED, "feedbackId" text NOT NULL REFERENCES feedback DEFERRABLE INITIALLY DEFERRED, text text NOT NULL, done boolean NOT NULL, "createdDate" text NOT NULL)`,
+  sql`CREATE TABLE IF NOT EXISTS thanks (id text PRIMARY KEY, position integer NOT NULL, "tenantId" text NOT NULL REFERENCES tenants DEFERRABLE INITIALLY DEFERRED, "feedbackId" text NOT NULL REFERENCES feedback DEFERRABLE INITIALLY DEFERRED, "fromUserId" text NOT NULL REFERENCES users DEFERRABLE INITIALLY DEFERRED, "toUserId" text NOT NULL REFERENCES users DEFERRABLE INITIALLY DEFERRED, body text NOT NULL, "createdDate" text NOT NULL)`,
 ];

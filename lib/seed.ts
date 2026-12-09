@@ -4,6 +4,10 @@ export function deliveryText(count: number) {
   return `フィードバックが${count}件届きました。受信箱で読めます。`;
 }
 
+export function thanksText(name: string) {
+  return `${name}さんから、届いた手紙へのお礼が届きました。`;
+}
+
 export function nudgeText() {
   return '最近、誰のいいところを見ましたか？ 小さな気づきを書き留めておきましょう。';
 }
@@ -201,6 +205,17 @@ export default function seed(
       })),
     ),
     feedback,
+    thanks: [
+      {
+        id: 'thanks-1',
+        tenantId: 'acme',
+        feedbackId: 'feedback-1',
+        fromUserId: 'me',
+        toUserId: 'sato',
+        body: 'ありがとうございます。早めに共有してもらえたおかげで、計画を立て直せました。',
+        createdDate: addDays(previous, 1),
+      },
+    ],
     actions: [
       {
         id: 'action-1',
@@ -224,16 +239,27 @@ export default function seed(
         updatedDate: addDays(today, -1),
       },
     ],
-    notifications: ['me', 'ito', 'nakamura'].map((userId) => ({
-      id: `delivery-${userId}`,
-      userId,
-      type: 'delivery',
-      text: deliveryText(
-        feedback.filter((item) => item.toUserId === userId && item.notifiedDate)
-          .length,
-      ),
-      date: previous,
-      read: false,
-    })),
+    notifications: [
+      {
+        id: 'thanks-notice-sato',
+        userId: 'sato',
+        type: 'thanks',
+        text: thanksText('自分'),
+        date: addDays(previous, 1),
+        read: false,
+      },
+      ...['me', 'ito', 'nakamura'].map((userId) => ({
+        id: `delivery-${userId}`,
+        userId,
+        type: 'delivery' as const,
+        text: deliveryText(
+          feedback.filter(
+            (item) => item.toUserId === userId && item.notifiedDate,
+          ).length,
+        ),
+        date: previous,
+        read: false,
+      })),
+    ],
   };
 }

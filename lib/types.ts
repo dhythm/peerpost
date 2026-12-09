@@ -80,10 +80,19 @@ export interface Feedback {
   openDate: string;
   notifiedDate: string | null;
 }
+interface Thanks {
+  id: string;
+  tenantId: string;
+  feedbackId: string;
+  fromUserId: string;
+  toUserId: string;
+  body: string;
+  createdDate: string;
+}
 export interface AppNotification {
   id: string;
   userId: string;
-  type: 'delivery' | 'nudge';
+  type: 'delivery' | 'nudge' | 'thanks';
   text: string;
   date: string;
   read: boolean;
@@ -98,6 +107,7 @@ export interface Database {
   feedback: Feedback[];
   drafts: Draft[];
   actions: NextAction[];
+  thanks: Thanks[];
   notifications: AppNotification[];
   dayOffset: number;
   settledDate: string;
@@ -115,9 +125,11 @@ type FeedbackContent = Pick<
 export interface SentFeedbackView extends FeedbackContent {
   toUser: UserSummary;
   status: 'sealed' | 'delivered';
+  thanks: { body: string; createdDate: string; fromUser: UserSummary } | null;
 }
 export interface DeliveredFeedbackView extends FeedbackContent {
   fromUser: UserSummary;
+  thanks: { body: string; createdDate: string } | null;
 }
 export interface InboxView {
   sealedCount: number;

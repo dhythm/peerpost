@@ -24,6 +24,7 @@ const store = {
   sentFeedback: command((operations) => operations.sentFeedback),
   deleteFeedback: command((operations) => operations.deleteFeedback),
   inbox: command((operations) => operations.inbox),
+  createThanks: command((operations) => operations.createThanks),
   review: command((operations) => operations.review),
   actions: command((operations) => operations.actions),
   createAction: command((operations) => operations.createAction),

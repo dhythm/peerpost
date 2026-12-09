@@ -30,6 +30,12 @@ export default function SentPage() {
                   </span>
                   <span>書いた日：{item.createdDate}</span>
                   <span>開封日：{item.openDate}</span>
+                  {item.thanks && (
+                    <span className="body-text">
+                      {item.thanks.fromUser.name} さんからのお礼：
+                      {item.thanks.body}
+                    </span>
+                  )}
                   {item.status === 'sealed' && (
                     <button
                       disabled={busy}

@@ -1,10 +1,11 @@
 'use client';
 
 import type { InboxView } from '../../lib/types';
-import { api, Chip, Data, Heading } from '../workspace';
+import { api, Chip, Data, Heading, useWorkspace } from '../workspace';
 
 const load = () => api<InboxView>('inbox');
 export default function InboxPage() {
+  const { run, busy } = useWorkspace();
   return (
     <>
       <Heading index="03　INBOX" title="受信箱">
@@ -36,7 +37,43 @@ export default function InboxPage() {
                     <Chip category={item.category} />
                   </div>
                   <p className="body-text">{item.body}</p>
-                  <footer>書いた日：{item.createdDate}</footer>
+                  <footer>
+                    <span>書いた日：{item.createdDate}</span>
+                    {item.thanks ? (
+                      <span className="body-text">
+                        お礼を送りました：{item.thanks.body}
+                      </span>
+                    ) : (
+                      <form
+                        className="actions"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const body = new FormData(event.currentTarget).get(
+                            'body',
+                          );
+                          void run(
+                            () =>
+                              api('thanks', 'POST', {
+                                feedbackId: item.id,
+                                body,
+                              }),
+                            'お礼を送りました。',
+                          );
+                        }}
+                      >
+                        <input
+                          name="body"
+                          aria-label={`${item.fromUser.name} さんへのお礼`}
+                          placeholder="お礼（200文字以内）"
+                          required
+                          disabled={busy}
+                        />
+                        <button type="submit" disabled={busy}>
+                          お礼を送る
+                        </button>
+                      </form>
+                    )}
+                  </footer>
                 </article>
               ))}
             </div>

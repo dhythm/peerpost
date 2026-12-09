@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import seed, { deliveryText, nudgeText } from './seed';
+import seed, { deliveryText, nudgeText, thanksText } from './seed';
 import { nextOpenDate } from './open-date';
 import type {
   AnalyticsView,
@@ -221,11 +221,21 @@ export function domain(db: Database) {
         : [];
     });
   }
+  function thanksFor(letter: Feedback) {
+    const reply = db.thanks.find(
+      (item) =>
+        item.tenantId === letter.tenantId && item.feedbackId === letter.id,
+    );
+    return reply ? { body: reply.body, createdDate: reply.createdDate } : null;
+  }
   function sentView(item: Feedback): SentFeedbackView {
+    const toUser = summary(byId(db.users, item.toUserId));
+    const thanks = thanksFor(item);
     return {
       ...content(item),
-      toUser: summary(byId(db.users, item.toUserId)),
+      toUser,
       status: item.openDate <= today() ? 'delivered' : 'sealed',
+      thanks: thanks ? { ...thanks, fromUser: toUser } : null,
     };
   }
   function recipient(toUserId: unknown, tenantId: string) {
@@ -391,6 +401,7 @@ export function domain(db: Database) {
       .map((item) => ({
         ...content(item),
         fromUser: summary(byId(db.users, item.fromUserId)),
+        thanks: thanksFor(item),
       }));
   }
   function inbox(): InboxView {
@@ -405,6 +416,35 @@ export function domain(db: Database) {
       nextOpenDate: sealedDates[0] ?? null,
       delivered: deliveredFeedback(items, day),
     };
+  }
+  function createThanks({ feedbackId, body }: Input) {
+    const letter =
+      receivedFeedback().find((item) => item.id === feedbackId) ??
+      fail(404, '対象の手紙が見つかりません。');
+    const day = today();
+    if (letter.openDate > day) fail(400, '届いた手紙にだけお礼を送れます。');
+    if (thanksFor(letter)) fail(400, 'この手紙にはお礼を送済みです。');
+    const message = 'お礼は1文字以上200文字以内で入力してください。';
+    const trimmed = text(body, message);
+    if (Array.from(trimmed).length > 200) fail(400, message);
+    const reply = { body: trimmed, createdDate: day };
+    db.thanks.unshift({
+      id: randomUUID(),
+      tenantId: letter.tenantId,
+      feedbackId: letter.id,
+      fromUserId: letter.toUserId,
+      toUserId: letter.fromUserId,
+      ...reply,
+    });
+    db.notifications.unshift({
+      id: randomUUID(),
+      userId: letter.fromUserId,
+      type: 'thanks',
+      text: thanksText(requireUser().name),
+      date: day,
+      read: false,
+    });
+    return reply;
   }
   function review(): ReviewView {
     const groups = new Map<string, DeliveredFeedbackView[]>();
@@ -598,6 +638,7 @@ export function domain(db: Database) {
     sentFeedback,
     deleteFeedback,
     inbox,
+    createThanks,
     review,
     actions,
     createAction,

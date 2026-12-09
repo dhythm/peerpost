@@ -67,6 +67,9 @@ async function load(tx: Transaction): Promise<Database> {
     actions: (
       await tx.select().from(schema.actions).orderBy(schema.actions.position)
     ).map(withoutPosition),
+    thanks: (
+      await tx.select().from(schema.thanks).orderBy(schema.thanks.position)
+    ).map(withoutPosition),
   };
 }
 function rows(data: Database) {
@@ -81,6 +84,7 @@ function rows(data: Database) {
     feedback: ordered(data.feedback),
     drafts: ordered(data.drafts),
     actions: ordered(data.actions),
+    thanks: ordered(data.thanks),
     notifications: ordered(data.notifications, -data.notifications.length),
     appState: [
       { key: 'dayOffset', value: data.dayOffset },
@@ -160,6 +164,7 @@ async function save(tx: Transaction, before: Rows | undefined, after: Rows) {
     after.feedback,
   );
   await sync(tx, schema.actions, ['id'], before?.actions ?? [], after.actions);
+  await sync(tx, schema.thanks, ['id'], before?.thanks ?? [], after.thanks);
   await sync(
     tx,
     schema.notifications,
