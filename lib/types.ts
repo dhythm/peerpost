@@ -190,6 +190,26 @@ export interface AnalyticsView {
     memberCount: number;
   };
 }
+export interface RelationsView {
+  tenant: Tenant;
+  members: { user: UserSummary; role: MemberRole }[];
+  matrix: {
+    fromUserId: string;
+    toUserId: string;
+    strength: number;
+    growth: number;
+    total: number;
+  }[];
+  participation: {
+    memberCount: number;
+    writers: number;
+    writersRate: number;
+    receivers: number;
+    receiversRate: number;
+    silent: UserSummary[];
+    oneWay: { fromUser: UserSummary; toUser: UserSummary }[];
+  };
+}
 export interface StateView {
   today: string;
   me: UserProfile | null;

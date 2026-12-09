@@ -16,6 +16,7 @@ import type {
   NextAction,
   NextActionView,
   NotificationView,
+  RelationsView,
   ReviewView,
   SentFeedbackView,
   StateView,
@@ -673,6 +674,77 @@ export function domain(db: Database) {
       },
     };
   }
+  function relations(): RelationsView {
+    const tenant = currentTenant();
+    if (membershipOf(db.currentUserId)?.role !== 'admin')
+      fail(403, '関係の集計は管理者だけが確認できます。');
+
+    const day = today();
+    const roster = members().map((member) => ({
+      user: summary(member),
+      role: member.role,
+    }));
+    const rows = new Map(
+      roster.map(({ user }) => [
+        user.id,
+        { user, sent: new Map<string, RelationsView['matrix'][number]>() },
+      ]),
+    );
+    const deliveredTo = new Set<string>();
+    for (const {
+      tenantId,
+      fromUserId,
+      toUserId,
+      category,
+      openDate,
+    } of db.feedback) {
+      if (tenantId !== tenant.id) continue;
+      const sender = rows.get(fromUserId)!;
+      const pair = sender.sent.get(toUserId) ?? {
+        fromUserId,
+        toUserId,
+        strength: 0,
+        growth: 0,
+        total: 0,
+      };
+      pair[category]++;
+      pair.total++;
+      sender.sent.set(toUserId, pair);
+      if (openDate <= day) deliveredTo.add(toUserId);
+    }
+
+    const matrix: RelationsView['matrix'] = [];
+    const oneWay: RelationsView['participation']['oneWay'] = [];
+    const silent: RelationsView['participation']['silent'] = [];
+    for (const { user, sent } of rows.values()) {
+      if (!sent.size) silent.push(user);
+      for (const pair of sent.values()) {
+        matrix.push(pair);
+        const recipient = rows.get(pair.toUserId)!;
+        if (!recipient.sent.has(user.id))
+          oneWay.push({ fromUser: user, toUser: recipient.user });
+      }
+    }
+    const memberCount = roster.length;
+    const writers = memberCount - silent.length;
+    const receivers = deliveredTo.size;
+    const rate = (count: number) =>
+      memberCount ? Math.round((count * 1000) / memberCount) / 10 : 0;
+    return {
+      tenant,
+      members: roster,
+      matrix,
+      participation: {
+        memberCount,
+        writers,
+        writersRate: rate(writers),
+        receivers,
+        receiversRate: rate(receivers),
+        silent,
+        oneWay,
+      },
+    };
+  }
   function setOpenDate({ openDate }: Input) {
     const tenant = currentTenant();
     if (membershipOf(db.currentUserId)?.role !== 'admin')
@@ -742,6 +814,7 @@ export function domain(db: Database) {
     updateAction,
     deleteAction,
     analytics,
+    relations,
     setOpenDate,
     notifications,
     markNotificationsRead,
