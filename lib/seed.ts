@@ -201,6 +201,18 @@ export default function seed(
       })),
     ),
     feedback,
+    drafts: [
+      {
+        id: 'draft-1',
+        tenantId: 'acme',
+        userId: 'me',
+        toUserId: 'suzuki',
+        category: 'growth',
+        body: 'デザインの意図を言語化してくれる点について、もう少し具体的な場面を思い出して書く。',
+        createdDate: addDays(today, -1),
+        updatedDate: addDays(today, -1),
+      },
+    ],
     notifications: ['me', 'ito', 'nakamura'].map((userId) => ({
       id: `delivery-${userId}`,
       userId,

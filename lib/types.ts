@@ -29,6 +29,24 @@ interface Membership {
   role: MemberRole;
 }
 export type FeedbackCategory = 'strength' | 'growth';
+export interface Draft {
+  id: string;
+  tenantId: string;
+  userId: string;
+  toUserId: string | null;
+  category: FeedbackCategory;
+  body: string;
+  createdDate: string;
+  updatedDate: string;
+}
+export interface DraftView {
+  id: string;
+  toUser: UserSummary | null;
+  category: FeedbackCategory;
+  body: string;
+  createdDate: string;
+  updatedDate: string;
+}
 export interface Feedback {
   id: string;
   tenantId: string;
@@ -56,6 +74,7 @@ export interface Database {
   tenants: Tenant[];
   memberships: Membership[];
   feedback: Feedback[];
+  drafts: Draft[];
   notifications: AppNotification[];
   dayOffset: number;
   settledDate: string;

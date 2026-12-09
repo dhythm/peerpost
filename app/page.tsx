@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type {
+  DraftView,
   FeedbackCategory,
   InboxView,
   MemberView,
@@ -10,7 +11,14 @@ import type {
 } from '../lib/types';
 import { nextOpenDate } from '../lib/open-date';
 import { writingTemplates } from '../lib/templates';
-import { api, categories, Data, Heading, useWorkspace } from './workspace';
+import {
+  api,
+  categories,
+  Chip,
+  Data,
+  Heading,
+  useWorkspace,
+} from './workspace';
 
 const steps = [
   [
@@ -31,13 +39,24 @@ const load = () =>
     api<MemberView[]>('members'),
     api<InboxView>('inbox'),
     api<SentFeedbackView[]>('feedback'),
+    api<DraftView[]>('drafts'),
   ]);
 
 export default function WritePage() {
   const { state, login, busy, run } = useWorkspace();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [toUserId, setToUserId] = useState('');
+  const recipientSelect = useRef<HTMLSelectElement>(null);
   const [category, setCategory] = useState<FeedbackCategory>('strength');
   const [body, setBody] = useState('');
   const template = writingTemplates[category];
+  const formInput = { toUserId: toUserId || null, category, body };
+  function send(id: string | null, input: typeof formInput) {
+    return run(
+      () => api(id ? `drafts/${id}/send` : 'feedback', 'POST', input),
+      'フィードバックを封印しました。',
+    );
+  }
   if (!state.me)
     return (
       <>
@@ -86,28 +105,26 @@ export default function WritePage() {
         一緒に働く中で気づいたことを、同僚への手紙に。
       </Heading>
       <Data load={load}>
-        {([members, inbox, sent]) => (
+        {([members, inbox, sent, drafts]) => (
           <div className="columns">
             <form
               className="panel letter-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                const toUserId = new FormData(event.currentTarget).get(
-                  'toUserId',
-                );
-                void run(
-                  () => api('feedback', 'POST', { toUserId, category, body }),
-                  'フィードバックを封印しました。',
-                );
+                void send(editingId, formInput);
               }}
             >
-              <h2>新しい手紙</h2>
+              <h2>{editingId ? '下書きを編集中' : '新しい手紙'}</h2>
               <label>
                 宛先
-                <select name="toUserId" defaultValue="" required>
-                  <option value="" disabled>
-                    メンバーを選択
-                  </option>
+                <select
+                  ref={recipientSelect}
+                  name="toUserId"
+                  value={toUserId}
+                  onChange={(event) => setToUserId(event.target.value)}
+                  required
+                >
+                  <option value="">メンバーを選択</option>
                   {members
                     .filter((member) => !member.isMe)
                     .map((member) => (
@@ -183,6 +200,21 @@ export default function WritePage() {
               >
                 封印して送る
               </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () =>
+                      editingId
+                        ? api(`drafts/${editingId}`, 'PATCH', formInput)
+                        : api('drafts', 'POST', formInput),
+                    '下書きに保存しました。',
+                  )
+                }
+              >
+                下書きに保存
+              </button>
             </form>
             <aside className="panel summary">
               <span className="eyebrow">MY LETTERS</span>
@@ -212,6 +244,69 @@ export default function WritePage() {
               </dl>
               <Link href="/sent">書いたものを見る →</Link>
             </aside>
+            <section className="letters">
+              <h2>下書き</h2>
+              <p>
+                下書きは自分だけが見られます。送信した時点で手紙になり、送信後は編集できなくなります（開封前なら削除のみできます）。
+              </p>
+              {!drafts.length && <p className="panel">下書きはありません。</p>}
+              {drafts.map((draft) => (
+                <article key={draft.id} className="panel letter">
+                  <div className="row">
+                    <h3>
+                      {draft.toUser
+                        ? `${draft.toUser.name} さんへ`
+                        : '宛先未選択'}
+                    </h3>
+                    <Chip category={draft.category} />
+                  </div>
+                  <p className="body-text">{draft.body || '本文未入力'}</p>
+                  <footer>
+                    <span>更新日：{draft.updatedDate}</span>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingId(draft.id);
+                        setToUserId(draft.toUser?.id ?? '');
+                        setCategory(draft.category);
+                        setBody(draft.body);
+                        recipientSelect.current?.focus();
+                      }}
+                    >
+                      再開
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void send(draft.id, {
+                          toUserId: draft.toUser?.id ?? null,
+                          category: draft.category,
+                          body: draft.body,
+                        })
+                      }
+                    >
+                      送信
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            'この下書きを削除しますか？ この操作は取り消せません。',
+                          )
+                        )
+                          void run(
+                            () => api(`drafts/${draft.id}`, 'DELETE'),
+                            '下書きを削除しました。',
+                          );
+                      }}
+                    >
+                      削除
+                    </button>
+                  </footer>
+                </article>
+              ))}
+            </section>
           </div>
         )}
       </Data>

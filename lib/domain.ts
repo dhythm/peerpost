@@ -4,6 +4,8 @@ import { nextOpenDate } from './open-date';
 import type {
   AnalyticsView,
   Database,
+  Draft,
+  DraftView,
   Feedback,
   InboxView,
   MeView,
@@ -222,20 +224,28 @@ export function domain(db: Database) {
       status: item.openDate <= today() ? 'delivered' : 'sealed',
     };
   }
-  function createFeedback({ toUserId, category, body: inputBody }: Input) {
-    const tenant = currentTenant();
+  function recipient(toUserId: unknown, tenantId: string) {
     if (
       typeof toUserId !== 'string' ||
       toUserId === db.currentUserId ||
       !db.memberships.some(
-        (row) => row.tenantId === tenant.id && row.userId === toUserId,
+        (row) => row.tenantId === tenantId && row.userId === toUserId,
       )
     )
       fail(400, '宛先が正しくありません。');
+    return toUserId;
+  }
+  function feedbackCategory(category: unknown) {
     if (category !== 'strength' && category !== 'growth')
       fail(400, 'カテゴリが正しくありません。');
+    return category;
+  }
+  function createFeedback(input: Input) {
+    const tenant = currentTenant();
+    const toUserId = recipient(input.toUserId, tenant.id);
+    const category = feedbackCategory(input.category);
     const message = '本文は1文字以上1000文字以内で入力してください。';
-    const body = text(inputBody, message);
+    const body = text(input.body, message);
     if (Array.from(body).length > 1000) fail(400, message);
     const day = today();
     const item: Feedback = {
@@ -251,6 +261,87 @@ export function domain(db: Database) {
     };
     db.feedback.unshift(item);
     return sentView(item);
+  }
+  function ownDrafts() {
+    const tenant = currentTenant();
+    return db.drafts.filter(
+      (item) => item.tenantId === tenant.id && item.userId === db.currentUserId,
+    );
+  }
+  function ownDraft(id: string) {
+    return (
+      ownDrafts().find((item) => item.id === id) ??
+      fail(404, '下書きが見つかりません。')
+    );
+  }
+  function draftView({
+    id,
+    toUserId,
+    category,
+    body,
+    createdDate,
+    updatedDate,
+  }: Draft): DraftView {
+    return {
+      id,
+      toUser: toUserId === null ? null : summary(byId(db.users, toUserId)),
+      category,
+      body,
+      createdDate,
+      updatedDate,
+    };
+  }
+  function drafts() {
+    return ownDrafts()
+      .sort((first, second) =>
+        second.updatedDate.localeCompare(first.updatedDate),
+      )
+      .map(draftView);
+  }
+  function draftContent(
+    { toUserId, category = 'strength', body }: Input,
+    tenantId: string,
+  ): Pick<Draft, 'toUserId' | 'category' | 'body'> {
+    const target = toUserId === null ? null : recipient(toUserId, tenantId);
+    if (typeof body !== 'string' || Array.from(body.trim()).length > 1000)
+      fail(400, '本文は1000文字以内で入力してください。');
+    return {
+      toUserId: target,
+      category: feedbackCategory(category),
+      body: body.trim(),
+    };
+  }
+  function createDraft(input: Input) {
+    const tenantId = currentTenant().id;
+    const day = today();
+    const item: Draft = {
+      ...draftContent(input, tenantId),
+      id: randomUUID(),
+      tenantId,
+      userId: db.currentUserId,
+      createdDate: day,
+      updatedDate: day,
+    };
+    db.drafts.unshift(item);
+    return draftView(item);
+  }
+  function updateDraft(id: string, input: Input) {
+    const item = ownDraft(id);
+    Object.assign(item, draftContent(input, item.tenantId), {
+      updatedDate: today(),
+    });
+    return draftView(item);
+  }
+  function deleteDraft(id: string) {
+    const item = ownDraft(id);
+    db.drafts.splice(db.drafts.indexOf(item), 1);
+    return { ok: true };
+  }
+  function sendDraft(id: string, input: Input) {
+    const item = ownDraft(id);
+    const sent = createFeedback(draftContent(input, item.tenantId));
+    db.drafts.splice(db.drafts.indexOf(item), 1);
+    return sent;
   }
   function sentFeedback() {
     const tenant = currentTenant();
@@ -390,6 +481,11 @@ export function domain(db: Database) {
     me,
     members,
     createFeedback,
+    drafts,
+    createDraft,
+    updateDraft,
+    deleteDraft,
+    sendDraft,
     sentFeedback,
     deleteFeedback,
     inbox,
