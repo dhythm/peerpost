@@ -149,7 +149,10 @@ async function scenario(page, url, step) {
   await step('analytics', async () => {
     await go('アナリティクス');
     await main.getByRole('heading', { name: '株式会社アクメ' }).waitFor();
-    assert.equal(await main.locator('tbody tr').count(), 6);
+    const memberTable = main.getByRole('table').filter({
+      has: page.getByRole('columnheader', { name: 'メンバー', exact: true }),
+    });
+    assert.equal(await memberTable.locator('tbody tr').count(), 6);
     assert.equal(await main.getByRole('definition').first().innerText(), '11');
     assert.doesNotMatch(await main.innerText(), /ベータワークス|山田 健/);
     await button(main, '保存').waitFor();
